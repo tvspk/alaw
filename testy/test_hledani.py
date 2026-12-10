@@ -179,6 +179,7 @@ def main():
         check(page.input_value('input[placeholder="Interpret (nepovinné)"]') == 'Traditional', 'interpret z wiki')
         check('X-Sbi4OenxY' in page.input_value('input[placeholder="https://youtu.be/…"]'), 'video z wiki')
         check(page.input_value('textarea').startswith('[00:04.50]'), 'text s časy z LRCLIB')
+        check(page.evaluate('document.documentElement.scrollWidth') <= 412, 'dlouhý odkaz na zdroj nerozšíří stránku (Pixel 7, 412 px)')
         page.click('button[type=submit]')
         page.wait_for_selector('.lyric .alt')
         check(page.locator('.lyric .alt').first.inner_text() == EN[0], 'anglický překlad ze zdroje u veršů')
