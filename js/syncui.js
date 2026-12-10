@@ -190,14 +190,15 @@ export function syncSection() {
     }
     const bad = !s.busy && s.lastError && s.lastError !== 'damaged';
     const line = s.busy ? (s.progress || t('Synchronizuji…')) : bad ? sync.errText(s.lastError)
-      : (s.lastSync ? t('Naposledy: {w}', { w: when(s.lastSync) }) : t('Zatím nesynchronizováno.')) + (s.lastError === 'damaged' ? ` ${sync.errText('damaged')}` : '');
+      : (s.lastSync ? t('Naposledy: {w}', { w: when(s.lastSync) }) : t('Zatím nesynchronizováno.')) + (s.lastError === 'damaged' ? ` ${sync.errText('damaged')}` : '')
+      + (s.tokenOld ? ' ' + t('Token je skoro rok starý a brzy vyprší (GitHub dovolí nejvýš rok). Vytvoř na GitHubu nový a vlož ho tady přes „Vložit nový token“.') : '');
     box.append(
       el('p', { class: bad ? 'sy-err' : '', text: line }),
       el('p', { class: 'hint', text: t('Spárovaných zařízení: {n}', { n: s.devices }) }),
       el('div', { class: 'row' },
         el('button', { type: 'button', class: 'btn small primary', text: t('Synchronizovat teď'), disabled: s.busy, onclick: async () => { const ok = await sync.syncNow(true); if (ok) toast(t('Synchronizováno')); } }),
         el('button', { type: 'button', class: 'btn small', text: t('Párovací kód'), onclick: showCode }),
-        s.lastError === 'token' ? el('button', { type: 'button', class: 'btn small', text: t('Vložit nový token'), onclick: askToken }) : null,
+        s.lastError === 'token' || s.tokenOld ? el('button', { type: 'button', class: 'btn small', text: t('Vložit nový token'), onclick: askToken }) : null,
         el('button', { type: 'button', class: 'btn small danger', text: t('Vypnout v tomto zařízení'), onclick: () => {
           if (!confirm(t('Vypnout synchronizaci v tomto zařízení? Písně tady zůstanou, ostatní zařízení se synchronizují dál.'))) return;
           sync.turnOff(); toast(t('Synchronizace je v tomto zařízení vypnutá.'));

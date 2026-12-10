@@ -535,6 +535,7 @@ export const EN = {
   "Tohle video nejde přehrát mimo YouTube (autor to nepovolil). Zkus jiné video s toutéž písní.": "This video can't be played outside YouTube (the uploader doesn't allow it). Try another video of the same song.",
   "Token je neplatný nebo mu vypršela platnost. Vlož nový.": "The token is invalid or has expired. Enter a new one.",
   "Token uložen.": "Token saved.",
+  "Token je skoro rok starý a brzy vyprší (GitHub dovolí nejvýš rok). Vytvoř na GitHubu nový a vlož ho tady přes „Vložit nový token“.": "The token is almost a year old and expires soon (GitHub allows at most a year). Make a new one on GitHub and enter it here with ‘Enter a new token’.",
   "tu nic": "nothing here",
   "Těžké": "Hard",
   "Udělat hlavní verzí": "Make it the main version",

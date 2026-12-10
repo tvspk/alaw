@@ -356,6 +356,17 @@ def main():
         sync_now(B)
         check(B.evaluate("async () => (await (await import('./js/db.js')).db.audioKeys()).length") == 2, 'B si stáhla obě nahrávky')
 
+        print('Token skoro rok starý: upozornění, nový token ho zruší')
+        A.add_init_script("if(!sessionStorage.getItem('oldtok')){sessionStorage.setItem('oldtok','1');const c=JSON.parse(localStorage.getItem('alaw-sync'));c.tokenAt=Date.now()-340*86400000;localStorage.setItem('alaw-sync',JSON.stringify(c))}")
+        A.goto(url + '#/settings'); A.reload(); A.wait_for_selector('#sync >> text=Synchronizovat teď')
+        wait(A, 'document.querySelector("#sync").textContent.includes("skoro rok starý")', 15000)
+        check(A.locator('#sync button:has-text("Vložit nový token")').count() == 1, 'starý token: upozornění a tlačítko Vložit nový token')
+        A.click('#sync button:has-text("Vložit nový token")')
+        A.fill('.sheet input[type=password]', TOKEN); A.click('.sheet button[type=submit]')
+        wait(A, '!document.querySelector(".sheet") && !document.querySelector("#sync").textContent.includes("skoro rok starý")', 15000)
+        check(A.locator('#sync button:has-text("Vložit nový token")').count() == 0, 'nový token: upozornění zmizí')
+        check(A.evaluate("() => JSON.parse(localStorage.getItem('alaw-sync')).tokenAt > Date.now() - 60000"), 'čas vložení tokenu uložen')
+
         print('Vypnutí')
         B.goto(url + '#/settings')
         B.once('dialog', lambda d: d.accept())

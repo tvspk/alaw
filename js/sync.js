@@ -49,11 +49,14 @@ const listeners = new Set();
 export const onStatus = fn => { listeners.add(fn); return () => listeners.delete(fn); };
 const emit = () => listeners.forEach(fn => { try { fn(); } catch { /* nic */ } });
 
+// Token GitHubu platí nejvýš rok: měsíc předem upozornit. tokenAt = kdy byl vložen; starší nastavení: den, kdy synchronizace přišla.
+const TOKEN_SINCE = Date.UTC(2026, 10, 19), TOKEN_WARN = 335 * 86400000;
 function load() {
   try {
     const c = JSON.parse(localStorage.getItem(CFG_KEY));
     if (c && RE_REPO.test(c.repo || '') && RE_BR.test(c.branch || '') && typeof c.token === 'string' && typeof c.code === 'string') {
       for (const k of ['seen', 'files', 'remote']) if (!c[k] || typeof c[k] !== 'object' || Array.isArray(c[k])) c[k] = {};
+      if (!(c.tokenAt > 0)) c.tokenAt = TOKEN_SINCE;
       return c;
     }
   } catch { /* nic */ }
@@ -62,7 +65,8 @@ function load() {
 function save() { try { if (cfg) localStorage.setItem(CFG_KEY, JSON.stringify(cfg)); else localStorage.removeItem(CFG_KEY); } catch { /* nic */ } }
 
 export const isOn = () => !!(cfg && key);
-export const status = () => ({ on: !!cfg, busy, progress, lastSync: cfg?.lastSync || 0, lastError: cfg?.lastError || null, devices: cfg ? Object.keys(cfg.seen).length + 1 : 0, repo: cfg?.repo || '' });
+export const status = () => ({ on: !!cfg, busy, progress, lastSync: cfg?.lastSync || 0, lastError: cfg?.lastError || null, devices: cfg ? Object.keys(cfg.seen).length + 1 : 0, repo: cfg?.repo || '',
+  tokenOld: !!cfg && Date.now() - (cfg.tokenAt || TOKEN_SINCE) > TOKEN_WARN });
 export const pairingCode = () => cfg?.code || '';
 
 // Čas změny podle hodin GitHubu (rozjeté hodiny zařízení nevadí); vždy vyšší než předchozí verze položky.
@@ -195,7 +199,7 @@ export async function setupJoin(codeInput) {
 }
 async function start(k) {
   const branch = 'al-' + [...crypto.getRandomValues(new Uint8Array(6))].map(b => b.toString(16).padStart(2, '0')).join('');
-  cfg = { repo: pend.repo, branch, token: pend.token, code: pend.code, seen: {}, files: {}, remote: {}, lastSync: 0, lastAttempt: 0, lastError: null, skew: 0 };
+  cfg = { repo: pend.repo, branch, token: pend.token, code: pend.code, seen: {}, files: {}, remote: {}, lastSync: 0, lastAttempt: 0, lastError: null, skew: 0, tokenAt: Date.now() };
   key = k;
   save();
   for (const x in pend) delete pend[x];
@@ -208,7 +212,7 @@ export async function newToken(token) {
   if (!cfg || !/^[A-Za-z0-9_]{20,255}$/.test(token)) throw new SyncError('token');
   const repo = await checkRepo(token, cfg.repo), m = await readMeta(token, repo);
   if (!m || !await checkOk(key, m.check)) throw new SyncError('meta');
-  cfg.token = token; cfg.lastError = null; cfg.lastAttempt = 0; save(); emit();
+  cfg.token = token; cfg.tokenAt = Date.now(); cfg.lastError = null; cfg.lastAttempt = 0; save(); emit();
   syncNow(false);
 }
 export function turnOff() { clearTimeout(soonT); cfg = null; key = null; save(); emit(); }
