@@ -16,9 +16,13 @@ import { openStage, carryStage, takeCarry } from './stage.js';
 
 const WORD_RE = /^([^\p{L}\p{N}]*)(.*?)([^\p{L}\p{N}]*)$/u;
 
+// Pseudonáhodné číslo 0–1 z textu (stejné při každém vykreslení). Za FNV-1a je promíchání (fmix32 z MurmurHash3):
+// bez něj se klíče lišící se jen posledním znakem (pořadí slova ve verši) skoro nelišily a Mizení skrývalo
+// celé verše, nebo vůbec nic (v 95 % veršů všechna slova, nebo žádné).
 function hash01(str) {
   let h = 0x811c9dc5;
   for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+  h ^= h >>> 16; h = Math.imul(h, 0x85ebca6b); h ^= h >>> 13; h = Math.imul(h, 0xc2b2ae35); h ^= h >>> 16;
   return (h >>> 0) / 4294967296;
 }
 

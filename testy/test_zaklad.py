@@ -115,6 +115,9 @@ def main():
         page.wait_for_selector('.w.hide', timeout=3000)
         n_hidden = page.locator('.w.hide').count()
         check(n_hidden > 0, f'mizení skrylo {n_hidden} slov')
+        mixed = page.evaluate("""() => [...document.querySelectorAll('.lyric .text')].filter(x => {
+          const h = x.querySelectorAll('.w.hide').length; return h > 0 && x.textContent.trim().split(/\\s+/).length > h; }).length""")
+        check(mixed > 0, f'mizení skrývá jednotlivá slova, ne celé verše ({mixed} verše napůl)')
         page.locator('.w.hide').first.click()
         check(page.locator('.w.peek').count() == 1, 'ťuknutí odkryje slovo')
         page.click('.seg button:has-text("Písmena")')

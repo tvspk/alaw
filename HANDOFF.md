@@ -416,8 +416,9 @@ Zkušební „zpěv“: `apt-get install espeak-ng`, `espeak-ng -v cy` na lidovo
 - Testy (Playwright, Chromium jako Pixel 7, bez sítě):
   `python3 -u testy/test_zaklad.py`, `python3 -u testy/test_verze.py`, `python3 -u testy/test_hledani.py`, `python3 -u testy/test_hromadne.py`, `python3 -u testy/test_prepis.py`, `python3 -u testy/test_sync.py`, `python3 -u testy/test_preklady.py`, `python3 -u testy/test_anglictina.py`, `python3 -u testy/test_prehravac.py`, `python3 -u testy/test_novinky.py`,
   `node testy/test_worker.mjs`. Kontrola zdrojů proti skutečným webům: `python3 testy/zdroje_naostro.py`.
-  Spouštěj s `-u` a výstup do souboru (`> /tmp/x.log`): přes rouru s `grep` se dlouhé testy zasekávaly. `test_zaklad` občas
-  náhodně spadne na „Režimy učení“ (`.w.hide`) – při opakování projde.
+  Spouštěj s `-u` a výstup do souboru (`> /tmp/x.log`): přes rouru s `grep` se dlouhé testy zasekávaly.
+  (Dřív `test_zaklad` asi v 10 % běhů spadl na „Režimy učení“: Mizení kvůli slabému `hash01` skrývalo celé verše nebo nic;
+  opraveno v 0.19.3 promícháním hashe, test to teď hlídá.)
 - Playwright Chromium nemusí být nainstalovaný: `python3 -m playwright install chromium`.
 - **Nová verze APK:** zvyš `android/verze.txt` („versionCode versionName“, versionCode vždy +1) a `APP_VERSION`
   v `js/app.js`, push do `main` → Actions postaví, ověří certifikát (SHA-256 `c633f3c8…a46da7`) a vydá `v<verze>`.
