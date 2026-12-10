@@ -43,6 +43,22 @@ jobs:
       - name: Nástroje (npm)
         run: sh android/pripravit_nastroje.sh
 
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Nástroje pro testy (Playwright s Chromiem)
+        run: |
+          python3 -m pip install -q playwright==1.63.0 cryptography
+          python3 -m playwright install --with-deps chromium
+
+      - name: ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg
+
+      - name: Testy (všechny v testy/, bez skutečné sítě)
+        run: |
+          for t in testy/test_*.py; do echo "::group::$t"; python3 -u "$t" || { echo "::error::$t selhal"; exit 1; }; echo "::endgroup::"; done
+
       - name: Stavba APK
         env:
           ALAW_KEYSTORE: ${{ secrets.ALAW_KEYSTORE }}
