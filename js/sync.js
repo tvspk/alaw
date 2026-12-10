@@ -66,6 +66,9 @@ export const status = () => ({ on: !!cfg, busy, progress, lastSync: cfg?.lastSyn
 export const pairingCode = () => cfg?.code || '';
 
 // Čas změny podle hodin GitHubu (rozjeté hodiny zařízení nevadí); vždy vyšší než předchozí verze položky.
+// píseň z jiného zařízení vyhrává: novější úprava; při shodě času větší obsah (všechna zařízení skončí stejně)
+const songWins = (s, l) => !l || s.updatedAt > l.updatedAt || (s.updatedAt === l.updatedAt && JSON.stringify(s) > JSON.stringify(l));
+
 export function stamp(prev = 0) {
   let skew = 0;
   try { skew = (JSON.parse(localStorage.getItem(CFG_KEY)) || {}).skew || 0; } catch { /* nic */ }
@@ -275,13 +278,15 @@ export async function syncNow(manual = false, quick = false) {
         if (!s) continue;
         if (tombs[s.id] && tombs[s.id] >= s.updatedAt) continue;
         const l = local.get(s.id);
-        const win = !l || s.updatedAt > l.updatedAt || (s.updatedAt === l.updatedAt && JSON.stringify(s) > JSON.stringify(l));
-        if (win) { await db.putSong(s); local.set(s.id, s); changed.add(s.id); }
+        if (!songWins(s, l)) continue;
+        // znovu porovnat s tím, co je v zařízení teď (píseň se mohla upravit během synchronizace)
+        if (await db.putIfWins('songs', s, songWins)) { local.set(s.id, s); changed.add(s.id); }
+        else { const now = await db.getSong(s.id); if (now) local.set(s.id, now); else local.delete(s.id); }
       }
     }
     for (const [id, t] of Object.entries(tombs)) {
       const l = local.get(id);
-      if (l && l.updatedAt <= t) { await db.deleteSong(id); local.delete(id); changed.add(id); }
+      if (l && l.updatedAt <= t && await db.deleteSongIfNotNewer(id, t)) { local.delete(id); changed.add(id); }
     }
     await db.putMeta('tombs', tombs);
 
@@ -296,10 +301,8 @@ export async function syncNow(manual = false, quick = false) {
         if (recWins(r, take.get(r.id) || prog.get(r.id))) take.set(r.id, r);
       }
     }
-    if (take.size) {
-      await db.putProgressMany([...take.values()]);
-      for (const r of take.values()) { prog.set(r.id, r); changed.add(r.s); }
-    }
+    // zápis po záznamech, každý znovu porovnaný s aktuálním (procvičování během synchronizace se nepřepíše)
+    if (take.size) for (const r of await db.putManyIfWins('progress', [...take.values()], recWins)) { prog.set(r.id, r); changed.add(r.s); }
     for (const { br, cs } of fresh) c.seen[br] = cs;
     if (!short) for (const br in c.seen) if (!present.has(br)) delete c.seen[br];
     save();

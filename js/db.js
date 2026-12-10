@@ -55,7 +55,43 @@ export const db = {
   putProgress: rec => tx('progress', 'readwrite', s => s.put(rec)),
   putProgressMany: recs => tx('progress', 'readwrite', s => { for (const r of recs) s.put(r); }),
   deleteProgress: ids => tx('progress', 'readwrite', s => { for (const id of ids) s.delete(id); }),
+  // Synchronizace: zapsat záznam z jiného zařízení jen tehdy, když vyhrává nad TÍM, co je v zařízení právě teď
+  // (čtení i zápis v jedné transakci – úprava uložená během synchronizace se tak nikdy nepřepíše starší verzí).
+  putIfWins: (store, rec, wins) => condTx(store, rec.id, cur => wins(rec, cur), s => s.put(rec)),
+  // totéž pro mnoho záznamů najednou (jedna transakce); vrátí zapsané záznamy
+  putManyIfWins: async (store, recs, wins) => {
+    const db = await open();
+    return new Promise((resolve, reject) => {
+      const t = db.transaction(store, 'readwrite');
+      const s = t.objectStore(store);
+      const put = [];
+      for (const rec of recs) {
+        const g = s.get(rec.id);
+        g.onsuccess = () => { if (wins(rec, g.result)) { s.put(rec); put.push(rec); } };
+      }
+      t.oncomplete = () => resolve(put);
+      t.onerror = () => reject(t.error);
+      t.onabort = () => reject(t.error);
+    });
+  },
+  // smazat píseň podle náhrobku jen tehdy, když ji mezitím nikdo neupravil
+  deleteSongIfNotNewer: (id, t) => condTx('songs', id, cur => !!cur && cur.updatedAt <= t, s => s.delete(id)),
 };
+
+// get + podmíněný zápis v jedné transakci; vrátí true, když se zapsalo
+async function condTx(store, id, test, write) {
+  const db = await open();
+  return new Promise((resolve, reject) => {
+    const t = db.transaction(store, 'readwrite');
+    const s = t.objectStore(store);
+    let done = false;
+    const g = s.get(id);
+    g.onsuccess = () => { if (test(g.result)) { write(s); done = true; } };
+    t.oncomplete = () => resolve(done);
+    t.onerror = () => reject(t.error);
+    t.onabort = () => reject(t.error);
+  });
+}
 
 // Požádá prohlížeč, aby data nemazal při nedostatku místa (Android Chrome u nainstalované PWA obvykle vyhoví).
 export async function requestPersistence() {

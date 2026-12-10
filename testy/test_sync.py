@@ -255,6 +255,24 @@ def main():
         A.wait_for_selector('.song-card'); B.wait_for_selector('.song-card')
         check(A.inner_text('.song-card .title') == 'Verze z B' and B.inner_text('.song-card .title') == 'Verze z B', 'obě zařízení mají novější úpravu (z B)')
 
+        print('Úprava uložená během synchronizace se nepřepíše starší verzí')
+        B.goto(url); B.click('.song-card'); B.click('[aria-label="Další možnosti"]'); B.click('text=Upravit píseň')
+        B.fill('input[placeholder="Calon Lân"]', 'Starší z B')
+        B.click('button[type=submit]'); B.wait_for_selector('.lyric')
+        sync_now(B)
+        B.wait_for_timeout(50)
+        # A: přesně ve chvíli, kdy synchronizace přečetla písně v zařízení, uživatel uloží vlastní (novější) úpravu
+        A.goto(url + '#/settings'); A.wait_for_selector('#sync >> text=Synchronizovat teď'); A.wait_for_timeout(500)
+        A.evaluate("""async () => { const { db } = await import('./js/db.js'), st = await import('./js/store.js');
+          const orig = db.allSongs; db.allSongs = async () => { const r = await orig(); if (!new Error().stack.includes('/js/sync.js')) return r; db.allSongs = orig;
+            const s = (await st.listSongs())[0]; await st.saveSong({ ...s, title: 'Novější z A' }); window.__hooked = 1; return r; }; }""")
+        sync_now(A)
+        check(A.evaluate('window.__hooked') == 1, 'úprava proběhla uprostřed synchronizace')
+        A.goto(url); A.wait_for_selector('.song-card')
+        check(A.inner_text('.song-card .title') == 'Novější z A', 'úprava během synchronizace zůstala (starší verze z B ji nepřepsala)')
+        sync_now(A); sync_now(B); B.goto(url); B.wait_for_selector('.song-card')
+        check(B.inner_text('.song-card .title') == 'Novější z A', 'a dostala se i na B')
+
         print('Pokrok učení: po verších, naposledy změněný vyhrává')
         GRADE = """async ([i, gs]) => { const S = await import('./js/store.js'); const L = await import('./js/learn.js');
           const song = (await S.listSongs())[0], k = L.songUnits(song)[i].k;
