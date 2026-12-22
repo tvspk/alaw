@@ -19,6 +19,7 @@ Odpovídej česky. Uživatel není programátor: kroky na GitHubu mu dávej po j
   `ALAW_KEYSTORE`, `ALAW_KEYSTORE_PASSWORD` (alias `alaw`); jiný klíč = aktualizace nejde nainstalovat.
   Stránka v APK se servíruje z `https://appassets.androidplatform.net/` (kvůli YouTube a IndexedDB), neměnit.
   APK se tu nedá spustit – ověřuje se na telefonu.
+  Záloha Androidu na Google je vypnutá (`allowBackup="false"`, uživatel, 22. 12. 2026): přenášela token a na novém telefonu vznikla druhá kopie téhož zařízení. Nezapínat.
   Nástroje z npm se ověřují podle otisků SHA-256 (`android/pripravit_nastroje.sh`, `android/build.sh`); měnit jen po kontrole nové verze.
 
 ## Testy (Playwright; spouštěj s `-u` a výstup do souboru, přes rouru se dlouhé testy zasekávaly)
