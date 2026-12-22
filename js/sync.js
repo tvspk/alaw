@@ -123,20 +123,27 @@ const checkBlob = async k => b64(await seal(k, 'check', enc(CHECK)));
 const checkOk = async (k, c) => { try { return new TextDecoder().decode(await open(k, 'check', unb64(c))) === CHECK; } catch { return false; } };
 
 // ---------- GitHub ----------
+// nejdelší čekání na jeden požadavek: 1 min + čas, který na data potřebuje pomalá linka (20 kB/s); stahuje se až 8 MiB
+const ghLimit = (data, raw) => 60000 + (raw ? 420000 : (data || '').length / 20);
 async function gh(token, method, path, body, raw) {
+  const data = body ? JSON.stringify(body) : undefined, ac = new AbortController();
+  const timer = setTimeout(() => ac.abort(), ghLimit(data, raw)); // mrtvé spojení nesmí synchronizaci zablokovat navždy
+  try { return await ghDo(token, method, path, data, raw, ac.signal); } finally { clearTimeout(timer); }
+}
+async function ghDo(token, method, path, data, raw, signal) {
   let r;
   try {
     r = await fetch(API + path, {
-      method, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
-      headers: { Authorization: 'Bearer ' + token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(body ? { 'Content-Type': 'application/json' } : {}) },
-      body: body ? JSON.stringify(body) : undefined,
+      method, signal, cache: 'no-store', credentials: 'omit', referrerPolicy: 'no-referrer',
+      headers: { Authorization: 'Bearer ' + token, Accept: raw ? 'application/vnd.github.raw+json' : 'application/vnd.github+json', ...(data ? { 'Content-Type': 'application/json' } : {}) },
+      body: data,
     });
   } catch { throw new SyncError('offline'); }
   if (r.status === 401) throw new SyncError('token', 401);
   if (!r.ok) throw new SyncError(r.status === 404 ? 'notfound' : r.status === 403 ? 'forbidden' : r.status === 409 ? 'empty' : 'http', r.status);
-  if (raw) return new Uint8Array(await r.arrayBuffer());
+  if (raw) { try { return new Uint8Array(await r.arrayBuffer()); } catch { throw new SyncError('offline'); } } // přerušené stahování, ne poškozená data
   if (r.status === 204) return null;
-  try { return await r.json(); } catch { throw new SyncError('http', r.status); }
+  try { return await r.json(); } catch { throw signal.aborted ? new SyncError('offline') : new SyncError('http', r.status); }
 }
 
 async function checkRepo(token, input) {

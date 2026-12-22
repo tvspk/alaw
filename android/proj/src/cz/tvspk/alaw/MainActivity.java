@@ -39,7 +39,9 @@ import java.util.regex.Pattern;
  * Alaw pro Android: webová aplikace z assets ve WebView.
  * Stránka se servíruje z https://appassets.androidplatform.net/ (ne file://), aby fungovalo YouTube
  * (vyžaduje skutečnou https adresu) a úložiště prohlížeče (IndexedDB).
- * Most window.AlawAndroid: stahování cizích stránek bez omezení CORS, ukládání souborů, verze, sdílení.
+ * Most vidí ve WebView i vložené rámy (video YouTube), proto každá jeho funkce chce klíč (KEY). Ten dostane jen vlastní
+ * stránka v hlavním rámu (značka <meta name="alaw-key"> v index.html); cizí rám ji nepřečte. Obal window.AlawAndroid: js/bridge.js.
+ * Most: stahování cizích stránek bez omezení CORS, ukládání souborů, verze, sdílení.
  */
 public class MainActivity extends Activity {
     private static final String HOST = "appassets.androidplatform.net";
@@ -47,6 +49,10 @@ public class MainActivity extends Activity {
     private static final int REQ_FILE = 11, REQ_SAVE = 12, REQ_CAMERA = 13;
     private static final int MAX_BYTES = 5 * 1024 * 1024;
     private static final String UA = "AlawLyrics/0.2 (+https://github.com/tvspk/alaw)";
+
+    /** Klíč k mostu, pro každé spuštění nový. */
+    private static final String KEY = new java.math.BigInteger(160, new java.security.SecureRandom()).toString(36);
+    private static boolean ok(String key) { return KEY.equals(key); }
 
     private WebView web;
     private static MainActivity current;      // pro ovládání z oznámení přehrávání (PlaybackService)
@@ -83,6 +89,7 @@ public class MainActivity extends Activity {
                 if (path.contains("..")) return null;
                 try {
                     InputStream in = getAssets().open("www" + path);
+                    if (path.equals("/index.html") && r.isForMainFrame()) in = withKey(in);
                     return new WebResourceResponse(mime(path), mime(path).startsWith("text/") || path.endsWith(".js") || path.endsWith(".webmanifest") ? "utf-8" : null, in);
                 } catch (Exception e) {
                     return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, null);
@@ -137,10 +144,20 @@ public class MainActivity extends Activity {
         });
 
         current = this;
-        web.addJavascriptInterface(new Bridge(), "AlawAndroid");
+        web.addJavascriptInterface(new Bridge(), "AlawNative");
         setContentView(web);
         if (state != null) web.restoreState(state);
         if (web.getUrl() == null) web.loadUrl(HOME + shareQuery(getIntent()));
+    }
+
+    private static InputStream withKey(InputStream in) throws java.io.IOException {
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        String html = new String(bo.toByteArray(), "UTF-8").replaceFirst("<head>", "<head><meta name=\"alaw-key\" content=\"" + KEY + "\">");
+        return new java.io.ByteArrayInputStream(html.getBytes("UTF-8"));
     }
 
     private static String mime(String path) {
@@ -185,21 +202,24 @@ public class MainActivity extends Activity {
     private class Bridge {
         /** Stáhne stránku (bez omezení CORS). Výsledek: window.__alawNet(id, JSON {status, text, url} | {error}). */
         @JavascriptInterface
-        public void fetch(final int id, final String reqJson) {
+        public void fetch(String key, final int id, final String reqJson) {
+            if (!ok(key)) return;
             pool.execute(new Runnable() {
                 public void run() { deliver(id, doFetch(reqJson)); }
             });
         }
 
         @JavascriptInterface
-        public String version() {
+        public String version(String key) {
+            if (!ok(key)) return "";
             try { return getPackageManager().getPackageInfo(getPackageName(), 0).versionName; }
             catch (Exception e) { return ""; }
         }
 
         /** Otevře stažení nové verze v prohlížeči; jen vydání tohoto projektu. */
         @JavascriptInterface
-        public void open(final String url) {
+        public void open(String key, final String url) {
+            if (!ok(key)) return;
             if (url == null || !url.startsWith("https://github.com/tvspk/alaw/releases/")) return;
             runOnUiThread(new Runnable() {
                 public void run() {
@@ -210,7 +230,8 @@ public class MainActivity extends Activity {
 
         /** Uloží soubor (záloha, .lrc): uživatel vybere, kam. */
         @JavascriptInterface
-        public void saveFile(final String name, final String mime, final String base64) {
+        public void saveFile(String key, final String name, final String mime, final String base64) {
+            if (!ok(key)) return;
             runOnUiThread(new Runnable() {
                 public void run() {
                     pendingSave = Base64.decode(base64, Base64.DEFAULT);
@@ -226,7 +247,8 @@ public class MainActivity extends Activity {
         // Náhodné přehrávání (0.18): stav z radio.js → služba s oznámením; „stopped“ = konec.
         // JSON { state: playing|paused|stopped, title, artist, labels: [předchozí, přehrát, pozastavit, další, ukončit] }
         @JavascriptInterface
-        public void media(final String json) {
+        public void media(String key, final String json) {
+            if (!ok(key)) return;
             runOnUiThread(new Runnable() {
                 public void run() {
                     try {
@@ -253,7 +275,8 @@ public class MainActivity extends Activity {
 
         // Zpěvník (0.17): tisk stránky přes systémový tisk Androidu (volba „Uložit jako PDF“)
         @JavascriptInterface
-        public void print(final String title) {
+        public void print(String key, final String title) {
+            if (!ok(key)) return;
             runOnUiThread(new Runnable() {
                 public void run() {
                     String name = (title == null || title.isEmpty()) ? "Alaw" : title;
@@ -264,7 +287,8 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public void setBars(final String color, final boolean light) {
+        public void setBars(String key, final String color, final boolean light) {
+            if (!ok(key)) return;
             runOnUiThread(new Runnable() {
                 public void run() { applyBars(color, light); }
             });

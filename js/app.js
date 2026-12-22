@@ -1,4 +1,5 @@
 // Alaw – texty písní a jejich učení. Vstupní bod: směrování mezi obrazovkami, knihovna, nastavení.
+import './bridge.js'; // první: připraví window.AlawAndroid
 import { el, fill, iconBtn, ICONS, toast, download, pickFile, fileSize, sheet } from './ui.js';
 import { t, pl, lang, setLang, collate } from './i18n.js';
 import { listSongs, getSong, putAudioBlob, getAudioBlob, getPrefs, setPrefs, getProgress, deleteSong } from './store.js';

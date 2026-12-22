@@ -41,6 +41,8 @@ Odpovídej česky. Uživatel není programátor: kroky na GitHubu mu dávej po j
   pokrok `prog[]` po záznamech. Formát `v:1`; nekompatibilní změna = zvýšit.
 
 ## Pravidla funkcí
+- Most Androidu: Java `AlawNative`, každá funkce má první parametr `key` (most vidí i vložené video YouTube); stránka používá obal
+  `window.AlawAndroid` z `js/bridge.js` (první import v `app.js`). Test: `testy/test_most.py`.
 - Stahování jen přes `js/net.js` (Android most `AlawAndroid.fetch`; prohlížeč přímo jen weby v `CORS_OK` a CSP `connect-src`,
   jinak prostředník `worker/`). Zdroje textů v `js/sources.js`.
 - Verze textu: učí se vždy hlavní verze (`song.primary`), nejvýš 3 verze; sporná místa (`line.vars`) jen u hlavní verze.
