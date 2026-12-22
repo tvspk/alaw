@@ -19,6 +19,7 @@ Odpovídej česky. Uživatel není programátor: kroky na GitHubu mu dávej po j
   `ALAW_KEYSTORE`, `ALAW_KEYSTORE_PASSWORD` (alias `alaw`); jiný klíč = aktualizace nejde nainstalovat.
   Stránka v APK se servíruje z `https://appassets.androidplatform.net/` (kvůli YouTube a IndexedDB), neměnit.
   APK se tu nedá spustit – ověřuje se na telefonu.
+  Nástroje z npm se ověřují podle otisků SHA-256 (`android/pripravit_nastroje.sh`, `android/build.sh`); měnit jen po kontrole nové verze.
 
 ## Testy (Playwright; spouštěj s `-u` a výstup do souboru, přes rouru se dlouhé testy zasekávaly)
 - Jedna oblast: `python3 -u testy/test_<oblast>.py > /tmp/t.log` – `zaklad`, `sync`, `verze`, `hledani`, `hromadne`, `prepis`,
